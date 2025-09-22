@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>График обеденных перерывов</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3a0ca3;
+            --accent: #7209b7;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --success: #4cc9f0;
+            --warning: #ff4757;
+            --info: #4895ef;
+            --gray: #6c757d;
+            --light-gray: #e9ecef;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--dark);
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8f0 100%);
+            padding: 15px;
+            min-height: 100vh;
+            touch-action: manipulation;
+        }
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        header {
+            background: linear-gradient(120deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 15px;
+            text-align: center;
+        }
+        h1 {
+            font-size: 22px;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+        .controls {
+            padding: 15px;
+            background-color: var(--light);
+            border-bottom: 1px solid var(--light-gray);
+        }
+        .control-group {
+            margin-bottom: 12px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: var(--dark);
+            font-size: 14px;
+        }
+        input, button, textarea {
+            padding: 12px;
+            border: 1px solid var(--light-gray);
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.2s;
+            width: 100%;
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+        }
+        button {
+            background-color: var(--primary);
+            color: white;
+            cursor: pointer;
+            border: none;
+            margin: 5px 0;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button.remove-btn {
+            background-color: var(--warning);
+        }
+        button.remove-btn:hover {
+            background-color: #d81159;
+        }
+        button.export-btn {
+            background-color: var(--accent);
+        }
+        button.export-btn:hover {
+            background-color: #5a08a0;
+        }
+        .summary {
+            padding: 15px;
+            background-color: white;
+            border-bottom: 1px solid var(--light-gray);
+        }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .summary-item {
+            background: var(--light);
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .summary-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        .schedule-container {
+            padding: 15px;
+            background-color: white;
+            margin-bottom: 15px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .schedule-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        th, td {
+            padding: 10px 6px;
+            text-align: center;
+            border: 1px solid var(--light-gray);
+            min-width: 45px;
+            min-height: 45px;
+        }
+        th {
+            background: linear-gradient(120deg, var(--primary), var(--secondary));
+            color: white;
+            position: sticky;
+            top: 0;
+            font-weight: 600;
+            font-size: 11px;
+        }
+        .employee-name {
+            position: sticky;
+            left: 0;
+            background-color: var(--light);
+            font-weight: bold;
+            min-width: 100px;
+            z-index: 1;
+            padding: 10px;
+            font-size: 12px;
+        }
+        .time-header {
+            position: sticky;
+            top: 0;
+            background: linear-gradient(120deg, var(--primary), var(--secondary));
+            z-index: 2;
+        }
+        .lunch-break {
+            background-color: #ff4757 !important;
+            color: white !important;
+        }
+        .substitute {
+            background-color: var(--info) !important;
+            color: white !important;
+        }
+        .working {
+            background-color: var(--success) !important;
+            color: white !important;
+        }
+        .cell-touchable {
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .cell-touchable:active {
+            transform: scale(0.95);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+        }
+        .total-time {
+            font-weight: bold;
+            background-color: var(--light);
+            font-size: 11px;
+        }
+        .status-selector {
+            position: fixed;
+            background: white;
+            border: 2px solid var(--primary);
+            border-radius: 12px;
+            padding: 15px;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            min-width: 150px;
+        }
+        .status-option {
+            padding: 15px;
+            cursor: pointer;
+            margin: 8px 0;
+            border-radius: 8px;
+            transition: background-color 0.2s;
+            font-weight: 600;
+            text-align: center;
+        }
+        .status-option:active {
+            background-color: var(--light);
+        }
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .data-transfer {
+            background-color: var(--light);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px;
+        }
+        textarea {
+            width: 100%;
+            min-height: 100px;
+            margin-bottom: 15px;
+            font-family: monospace;
+        }
+        .employee-list {
+            margin-top: 15px;
+        }
+        .employee-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: var(--light);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        
+        /* Модальное окно подтверждения */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            padding: 20px;
+        }
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+        }
+        .modal-title {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 15px;
+            color: var(--primary);
+        }
+        .modal-text {
+            margin-bottom: 25px;
+            line-height: 1.5;
+            color: var(--dark);
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+        .modal-btn {
+            padding: 12px 25px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            min-width: 100px;
+        }
+        .modal-btn.confirm {
+            background: var(--warning);
+            color: white;
+        }
+        .modal-btn.cancel {
+            background: var(--light-gray);
+            color: var(--dark);
+        }
+        .editable-name {
+            cursor: pointer;
+            display: inline-block;
+            transition: background-color 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+        .editable-name:hover {
+            background-color: var(--light-gray);
+        }
+        .editable-input {
+            width: 100%;
+            border: none;
+            background: var(--light-gray);
+            font-size: 1em;
+            font-family: inherit;
+            text-align: center;
+            font-weight: bold;
+            padding: 0;
+        }
+        
+        @media (max-width: 768px) {
+            th, td {
+                padding: 8px 4px;
+                min-width: 40px;
+                min-height: 40px;
+                font-size: 10px;
+            }
+            .employee-name {
+                min-width: 80px;
+                font-size: 11px;
+                padding: 8px;
+            }
+            .status-option {
+                padding: 12px;
+                font-size: 14px;
+            }
+            .modal {
+                margin: 10px;
+                padding: 20px;
+            }
+            .modal-buttons {
+                flex-direction: column;
+            }
+        }
+
+        .break-summary {
+            padding: 15px;
+            background-color: var(--light);
+            border-radius: 8px;
+            margin: 15px;
+        }
+        .break-summary h3 {
+            margin-bottom: 10px;
+        }
+        .break-summary p {
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        
+        .button-like-label {
+            display: block;
+            background-color: var(--primary);
+            color: white;
+            padding: 12px;
+            border: 1px solid var(--light-gray);
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            margin: 5px 0;
+        }
+        .button-like-label:active {
+            transform: scale(0.98);
+        }
+
+    </style>
+</head>
+<body>
+    <!-- Модальное окно подтверждения -->
+    <div class="modal-overlay" id="confirmModal">
+        <div class="modal">
+            <div class="modal-title">⚠️ Подтверждение</div>
+            <div class="modal-text" id="modalText">Текущие данные будут удалены. Продолжить?</div>
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" onclick="hideModal()">Отмена</button>
+                <button class="modal-btn confirm" onclick="confirmAction()">Продолжить</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>🍽️ График обеденных перерывов</h1>
+            <p>Двойное касание ячеек для изменения статуса</p>
+        </header>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="employeeName">👤 Имя сотрудника:</label>
+                <input type="text" id="employeeName" placeholder="Введите имя">
+            </div>
+            <div class="control-group">
+                <label>📋 Тип сотрудника:</label>
+                <button id="addRegular">➕ Обычный</button>
+                <button id="addSubstitute">🔄 Заменяющий</button>
+            </div>
+            
+            <div class="control-group employee-list">
+                <label>👥 Список сотрудников:</label>
+                <div id="employeesList"></div>
+            </div>
+            
+            <div class="control-group">
+                <label>⚙️ Управление:</label>
+                <div class="button-group">
+                    <button id="resetAll">🗑️ Сбросить всё</button>
+                    <button id="saveData">💾 Сохранить данные</button>
+                    <button id="viewSchedule" class="export-btn">👀 Просмотр графика</button>
+                    <button id="exportPdf">📄 Сохранить в PDF</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="summary">
+            <h2>📊 Сводка</h2>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <div>Всего сотрудников</div>
+                    <div class="summary-value" id="totalEmployees">0</div>
+                </div>
+                <div class="summary-item">
+                    <div>Обычные сотрудники</div>
+                    <div class="summary-value" id="regularEmployees">0</div>
+                </div>
+                <div class="summary-item">
+                    <div>Заменяющие</div>
+                    <div class="summary-value" id="substituteEmployees">0</div>
+                </div>
+                <div class="summary-item">
+                    <div>Общее время недоступности</div>
+                    <div class="summary-value" id="totalLunchTime">0ч</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="schedule-container">
+            <h2>📅 График перерывов (15-минутные интервалы)</h2>
+            <p>👉 Двойное касание ячеек для изменения статуса</p>
+            
+            <div class="schedule-wrapper">
+                <div id="scheduleTable"></div>
+            </div>
+        </div>
+
+        <div class="data-transfer">
+            <h2>📤 Экспорт / Импорт данных</h2>
+            <p>Вы можете сохранить или загрузить данные графика в виде файла:</p>
+            <div class="button-group">
+                <button id="saveToFile">💾 Сохранить в файл (.json)</button>
+                <label for="loadFromFile" class="button-like-label">📥 Загрузить из файла (.json)</label>
+                <input type="file" id="loadFromFile" accept=".json" style="display: none;">
+            </div>
+            <p style="margin-top: 15px;">Или используйте старый способ копировать/вставить:</p>
+            <textarea id="dataOutput" readonly placeholder="Данные появятся здесь после сохранения"></textarea>
+            <div class="button-group">
+                <button id="copyData">📋 Копировать данные</button>
+            </div>
+        </div>
+
+        <div class="break-summary">
+            <h3>🍽️ Сводка по обедам</h3>
+            <div id="breakSummaryOutput"></div>
+        </div>
+    </div>
+
+    <div id="statusSelector" class="status-selector">
+        <div class="status-option" data-status="working">✅ Работа</div>
+        <div class="status-option" data-status="lunch">🍽️ Обед</div>
+        <div class="status-option" data-status="substitute">🔄 Замена</div>
+    </div>
+
+    <script>
+        // Глобальные переменные для модального окна
+        let pendingAction = null;
+        let actionCallback = null;
+        
+        function showModal(message, callback) {
+            document.getElementById('modalText').textContent = message;
+            actionCallback = callback;
+            document.getElementById('confirmModal').style.display = 'flex';
+        }
+        
+        function hideModal() {
+            document.getElementById('confirmModal').style.display = 'none';
+            actionCallback = null;
+        }
+        
+        function confirmAction() {
+            if (actionCallback) {
+                actionCallback();
+            }
+            hideModal();
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const startTime = "11:45";
+            const endTime = "21:30";
+            const intervalMinutes = 15;
+            
+            let employees = [];
+            let selectedCell = null;
+            let lastTap = 0;
+            
+            // Инициализация
+            loadFromLocalStorage();
+            generateTimeSlots();
+            renderSchedule();
+            updateSummary();
+            updateDataOutput();
+            updateEmployeesList();
+            updateBreakSummary();
+            
+            // Обработчики событий
+            document.getElementById('addRegular').addEventListener('click', addRegularEmployee);
+            document.getElementById('addSubstitute').addEventListener('click', addSubstituteEmployee);
+            document.getElementById('resetAll').addEventListener('click', () => {
+                showModal('Вы уверены, что хотите сбросить все данные?', resetAll);
+            });
+            document.getElementById('saveData').addEventListener('click', saveToLocalStorage);
+            document.getElementById('viewSchedule').addEventListener('click', openScheduleWindow);
+            document.getElementById('exportPdf').addEventListener('click', exportToPdf);
+            document.getElementById('copyData').addEventListener('click', copyDataToClipboard);
+            
+            // Новые обработчики для работы с файлами
+            document.getElementById('saveToFile').addEventListener('click', saveToFile);
+            document.getElementById('loadFromFile').addEventListener('change', loadFromFile);
+
+            document.querySelectorAll('.status-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    if (selectedCell) {
+                        const newStatus = this.getAttribute('data-status');
+                        const employeeId = selectedCell.getAttribute('data-employee-id');
+                        const time = selectedCell.getAttribute('data-time');
+                        updateCellStatus(employeeId, time, newStatus);
+                        hideStatusSelector();
+                    }
+                });
+            });
+
+            document.body.addEventListener('click', function(event) {
+                if (!event.target.closest('.status-selector') && !event.target.closest('.editable-input')) {
+                    hideStatusSelector();
+                }
+            });
+            
+            // Утилитарные функции для работы со временем
+            function parseTime(timeStr) {
+                const [hours, minutes] = timeStr.split(':').map(Number);
+                const date = new Date();
+                date.setHours(hours, minutes, 0, 0);
+                return date;
+            }
+            
+            function formatTime(dateObj) {
+                const hours = String(dateObj.getHours()).padStart(2, '0');
+                const minutes = String(dateObj.getMinutes()).padStart(2, '0');
+                return `${hours}:${minutes}`;
+            }
+
+            function getMinutesFromTime(timeStr) {
+                const [hours, minutes] = timeStr.split(':').map(Number);
+                return hours * 60 + minutes;
+            }
+
+            function addMinutesToTime(timeStr, minutesToAdd) {
+                const [hours, minutes] = timeStr.split(':').map(Number);
+                const date = new Date();
+                date.setHours(hours, minutes, 0, 0);
+                date.setMinutes(date.getMinutes() + minutesToAdd);
+                return formatTime(date);
+            }
+
+            // Рендеринг и обновление DOM
+            function generateTimeSlots() {
+                const table = document.createElement('table');
+                let headerRow = document.createElement('tr');
+                headerRow.innerHTML = `<th class="employee-name">👤</th>`;
+                
+                let currentTime = parseTime(startTime);
+                const endTimeObj = parseTime(endTime);
+                
+                const timeHeaders = [];
+                while (currentTime.getTime() <= endTimeObj.getTime()) {
+                    timeHeaders.push(`<th class="time-header">${formatTime(currentTime)}</th>`);
+                    currentTime = new Date(currentTime.getTime() + intervalMinutes * 60000);
+                }
+                headerRow.innerHTML += timeHeaders.join('');
+                
+                headerRow.innerHTML += `<th class="time-header">🛠️ Итого</th>`;
+                
+                table.appendChild(headerRow);
+                document.getElementById('scheduleTable').appendChild(table);
+            }
+            
+            function addRegularEmployee() {
+                const name = document.getElementById('employeeName').value.trim() || `Сотрудник ${employees.filter(e => e.type === 'regular').length + 1}`;
+                addEmployee(name, 'regular');
+                document.getElementById('employeeName').value = '';
+            }
+            
+            function addSubstituteEmployee() {
+                const name = document.getElementById('employeeName').value.trim() || `Заменяющий ${employees.filter(e => e.type === 'substitute').length + 1}`;
+                addEmployee(name, 'substitute');
+                document.getElementById('employeeName').value = '';
+            }
+            
+            function addEmployee(name, type) {
+                const employee = {
+                    id: Date.now(),
+                    name: name,
+                    type: type,
+                    schedule: {}
+                };
+                
+                employees.push(employee);
+                renderSchedule();
+                updateSummary();
+                updateDataOutput();
+                saveToLocalStorage();
+                updateEmployeesList();
+                updateBreakSummary();
+            }
+            
+            function removeEmployee(id) {
+                showModal('Удалить этого сотрудника?', () => {
+                    employees = employees.filter(emp => emp.id !== id);
+                    renderSchedule();
+                    updateSummary();
+                    updateDataOutput();
+                    saveToLocalStorage();
+                    updateEmployeesList();
+                    updateBreakSummary();
+                });
+            }
+            
+            function updateEmployeesList() {
+                const list = document.getElementById('employeesList');
+                list.innerHTML = '';
+                
+                employees.forEach(employee => {
+                    const item = document.createElement('div');
+                    item.className = 'employee-item';
+                    item.innerHTML = `
+                        <span>${employee.type === 'regular' ? '👤' : '🔄'} ${employee.name}</span>
+                        <button class="remove-btn" data-id="${employee.id}">🗑️ Удалить</button>
+                    `;
+                    list.appendChild(item);
+                });
+                
+                document.querySelectorAll('.remove-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const id = parseInt(this.getAttribute('data-id'));
+                        removeEmployee(id);
+                    });
+                });
+            }
+            
+            function renderSchedule() {
+                const table = document.querySelector('#scheduleTable table');
+                if (!table) return;
+                
+                const header = table.querySelector('tr');
+                table.innerHTML = '';
+                if (header) table.appendChild(header);
+
+                let currentTime = parseTime(startTime);
+                const endTimeObj = parseTime(endTime);
+                const timeSlots = [];
+                while (currentTime.getTime() <= endTimeObj.getTime()) {
+                    timeSlots.push(formatTime(currentTime));
+                    currentTime = new Date(currentTime.getTime() + intervalMinutes * 60000);
+                }
+
+                employees.forEach(employee => {
+                    const row = document.createElement('tr');
+                    let unavailableMinutes = 0;
+                    
+                    const nameCell = document.createElement('td');
+                    nameCell.className = 'employee-name';
+                    nameCell.setAttribute('data-employee-id', employee.id);
+                    nameCell.innerHTML = `<span class="editable-name">${employee.name}</span>`;
+                    nameCell.querySelector('.editable-name').addEventListener('click', editEmployeeName);
+                    row.appendChild(nameCell);
+                    
+                    timeSlots.forEach(time => {
+                        const cell = document.createElement('td');
+                        cell.className = 'cell-touchable';
+                        cell.setAttribute('data-employee-id', employee.id);
+                        cell.setAttribute('data-time', time);
+                        
+                        const status = employee.schedule[time] || 'working';
+                        
+                        // Удаляем все классы статусов
+                        cell.classList.remove('lunch-break', 'substitute', 'working');
+
+                        // Присваиваем класс в зависимости от статуса
+                        if (status === 'lunch') {
+                            cell.classList.add('lunch-break');
+                            cell.textContent = '🍽️';
+                            unavailableMinutes += intervalMinutes;
+                        } else if (status === 'substitute') {
+                            cell.classList.add('substitute');
+                            cell.textContent = '🔄';
+                            unavailableMinutes += intervalMinutes;
+                        } else {
+                            cell.classList.add('working');
+                            cell.textContent = '';
+                        }
+                        
+                        cell.addEventListener('dblclick', (event) => showStatusSelector(event.target));
+                        cell.addEventListener('touchend', (event) => {
+                            const now = Date.now();
+                            const timeSinceLastTap = now - lastTap;
+                            if (timeSinceLastTap < 300 && timeSinceLastTap > 0) {
+                                showStatusSelector(event.target);
+                            }
+                            lastTap = now;
+                        });
+
+                        row.appendChild(cell);
+                    });
+
+                    const totalCell = document.createElement('td');
+                    totalCell.className = 'total-time';
+                    totalCell.textContent = formatTotalTime(unavailableMinutes);
+                    row.appendChild(totalCell);
+                    
+                    table.appendChild(row);
+                });
+            }
+
+            function editEmployeeName(event) {
+                const span = event.target;
+                const employeeId = span.closest('.employee-name').getAttribute('data-employee-id');
+                const employee = employees.find(e => e.id == employeeId);
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'editable-input';
+                input.value = employee.name;
+                
+                span.parentNode.replaceChild(input, span);
+                input.focus();
+
+                input.addEventListener('blur', () => {
+                    employee.name = input.value.trim() || `Сотрудник`;
+                    renderSchedule();
+                    updateEmployeesList();
+                    saveToLocalStorage();
+                });
+
+                input.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        input.blur();
+                    }
+                });
+            }
+
+            function showStatusSelector(cell) {
+                selectedCell = cell;
+                const selector = document.getElementById('statusSelector');
+                
+                const rect = selectedCell.getBoundingClientRect();
+                
+                selector.style.left = `${rect.left}px`;
+                
+                // Проверяем, не выйдет ли селектор за верхний край экрана
+                let topPosition = rect.top - selector.offsetHeight - 10;
+                if (topPosition < 0) {
+                    // Если выйдет, размещаем его под ячейкой
+                    topPosition = rect.bottom + 10;
+                }
+                
+                selector.style.top = `${topPosition}px`;
+                selector.style.display = 'block';
+            }
+
+            function hideStatusSelector() {
+                document.getElementById('statusSelector').style.display = 'none';
+                selectedCell = null;
+            }
+
+            function updateCellStatus(employeeId, time, status) {
+                const employee = employees.find(emp => emp.id == employeeId);
+                if (employee) {
+                    if (status === 'working') {
+                        delete employee.schedule[time];
+                    } else {
+                        employee.schedule[time] = status;
+                    }
+                    renderSchedule();
+                    updateSummary();
+                    updateDataOutput();
+                    saveToLocalStorage();
+                    updateBreakSummary();
+                }
+            }
+
+            function updateSummary() {
+                const total = employees.length;
+                const regulars = employees.filter(e => e.type === 'regular').length;
+                const substitutes = employees.filter(e => e.type === 'substitute').length;
+                
+                let totalUnavailableMinutes = 0;
+                employees.forEach(employee => {
+                    for (const time in employee.schedule) {
+                        if (employee.schedule[time] === 'lunch' || employee.schedule[time] === 'substitute') {
+                            totalUnavailableMinutes += intervalMinutes;
+                        }
+                    }
+                });
+
+                document.getElementById('totalEmployees').textContent = total;
+                document.getElementById('regularEmployees').textContent = regulars;
+                document.getElementById('substituteEmployees').textContent = substitutes;
+                document.getElementById('totalLunchTime').textContent = formatTotalTime(totalUnavailableMinutes);
+            }
+
+            function updateBreakSummary() {
+                const summaryDiv = document.getElementById('breakSummaryOutput');
+                summaryDiv.innerHTML = '';
+                
+                const allBreaks = [];
+
+                employees.forEach(employee => {
+                    const sortedTimes = Object.keys(employee.schedule).sort();
+                    let currentBreak = null;
+
+                    sortedTimes.forEach((time) => {
+                        const status = employee.schedule[time];
+
+                        if (status === 'lunch' || status === 'substitute') {
+                            if (currentBreak && getMinutesFromTime(time) === getMinutesFromTime(currentBreak.endTime)) {
+                                currentBreak.endTime = addMinutesToTime(time, intervalMinutes);
+                            } else {
+                                if (currentBreak) {
+                                    allBreaks.push(currentBreak);
+                                }
+                                currentBreak = {
+                                    name: employee.name,
+                                    type: status,
+                                    startTime: time,
+                                    endTime: addMinutesToTime(time, intervalMinutes)
+                                };
+                            }
+                        } else {
+                            if (currentBreak) {
+                                allBreaks.push(currentBreak);
+                                currentBreak = null;
+                            }
+                        }
+                    });
+                    
+                    if (currentBreak) {
+                        allBreaks.push(currentBreak);
+                    }
+                });
+
+                allBreaks.sort((a, b) => {
+                    return a.startTime.localeCompare(b.startTime);
+                });
+
+                if (allBreaks.length > 0) {
+                    allBreaks.forEach(breakItem => {
+                        const p = document.createElement('p');
+                        const breakTypeIcon = breakItem.type === 'lunch' ? '🍽️' : '🔄';
+                        p.innerHTML = `<strong>${breakItem.name}:</strong><br>${breakTypeIcon} ${breakItem.type === 'lunch' ? 'Обед' : 'Замена'}: с ${breakItem.startTime} до ${breakItem.endTime}`;
+                        summaryDiv.appendChild(p);
+                    });
+                } else {
+                    summaryDiv.innerHTML = '<p>Нет запланированных перерывов.</p>';
+                }
+            }
+
+            function formatTotalTime(minutes) {
+                const hours = Math.floor(minutes / 60);
+                const remainingMinutes = minutes % 60;
+                let result = '';
+                if (hours > 0) result += `${hours}ч `;
+                if (remainingMinutes > 0) result += `${remainingMinutes}м`;
+                return result.trim() || '0ч';
+            }
+
+            function resetAll() {
+                employees = [];
+                localStorage.removeItem('lunchSchedule');
+                renderSchedule();
+                updateSummary();
+                updateDataOutput();
+                updateEmployeesList();
+                updateBreakSummary();
+            }
+
+            function saveToLocalStorage() {
+                localStorage.setItem('lunchSchedule', JSON.stringify(employees));
+                updateDataOutput();
+            }
+
+            function loadFromLocalStorage() {
+                const savedData = localStorage.getItem('lunchSchedule');
+                if (savedData) {
+                    employees = JSON.parse(savedData);
+                }
+            }
+
+            function updateDataOutput() {
+                document.getElementById('dataOutput').value = JSON.stringify(employees, null, 2);
+            }
+
+            // Новая функция: сохранение в файл
+            function saveToFile() {
+                const data = JSON.stringify(employees, null, 2);
+                const blob = new Blob([data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'график-обедов.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+
+            // Новая функция: загрузка из файла
+            function loadFromFile(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const parsedData = JSON.parse(e.target.result);
+                        if (Array.isArray(parsedData) && parsedData.every(item => item.id && item.name && item.type && typeof item.schedule === 'object')) {
+                            showModal('Это действие заменит текущие данные. Продолжить?', () => {
+                                employees = parsedData;
+                                saveToLocalStorage();
+                                renderSchedule();
+                                updateSummary();
+                                updateDataOutput();
+                                updateEmployeesList();
+                                updateBreakSummary();
+                                // Очищаем input[file] чтобы событие change сработало снова, если выбрать тот же файл
+                                event.target.value = '';
+                            });
+                        } else {
+                            alert('Неверный формат файла. Пожалуйста, убедитесь, что вы загружаете файл .json, созданный в этом приложении.');
+                            event.target.value = '';
+                        }
+                    } catch (error) {
+                        alert('Ошибка при чтении файла. Убедитесь, что это файл в формате JSON.');
+                        event.target.value = '';
+                    }
+                };
+                reader.readAsText(file);
+            }
+
+            function copyDataToClipboard() {
+                const data = document.getElementById('dataOutput').value;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(data).then(() => {
+                        alert('Данные скопированы в буфер обмена!');
+                    }).catch(err => {
+                        console.error('Не удалось скопировать текст: ', err);
+                        fallbackCopy(data);
+                    });
+                } else {
+                    fallbackCopy(data);
+                }
+            }
+
+            function fallbackCopy(data) {
+                const textarea = document.createElement('textarea');
+                textarea.value = data;
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    alert('Данные скопированы в буфер обмена!');
+                } catch (err) {
+                    console.error('Fallback: Не удалось скопировать текст: ', err);
+                }
+                document.body.removeChild(textarea);
+            }
+
+            function openScheduleWindow() {
+                const tableHtml = document.getElementById('scheduleTable').innerHTML;
+                const newWindow = window.open('', '_blank');
+                const htmlContent = `
+                    <!DOCTYPE html>
+                    <html lang="ru">
+                    <head>
+                        <meta charset="UTF-8">
+                        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                        <title>График</title>
+                        <style>
+                            body { font-family: 'Segoe UI', sans-serif; padding: 20px; }
+                            table { width: 100%; border-collapse: collapse; font-size: 14px; }
+                            th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+                            th { background-color: #f2f2f2; }
+                            .lunch-break { background-color: #ff4757; color: white; }
+                            .substitute { background-color: #4895ef; color: white; }
+                            .working { background-color: white; color: black; }
+                            .employee-name { text-align: left; font-weight: bold; }
+                        </style>
+                    </head>
+                    <body>
+                        <h1>График обеденных перерывов</h1>
+                        <table>${tableHtml}</table>
+                    </body>
+                    </html>
+                `;
+                newWindow.document.write(htmlContent);
+                newWindow.document.close();
+            }
+
+            function exportToPdf() {
+                const input = document.getElementById('scheduleTable');
+                html2canvas(input, { scale: 2 }).then(canvas => {
+                    const imgData = canvas.toDataURL('image/png');
+                    const pdf = new jspdf.jsPDF({
+                        orientation: 'landscape',
+                        unit: 'px',
+                        format: [canvas.width, canvas.height]
+                    });
+                    pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+                    pdf.save("график-обедов.pdf");
+                });
+            }
+        });
+    </script>
+</body>
+</html>
